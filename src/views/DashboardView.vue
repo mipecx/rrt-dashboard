@@ -854,7 +854,7 @@ const stats = computed(() => {
 const handleLogout = () => {
   localStorage.removeItem('access_token')
   localStorage.removeItem('refresh_token')
-  router.push({ name: 'login' })
+  router.push({ name: 'login', query: { signed_out: '1' } })
 }
 
 // --- Назначение экипажа на инцидент ---

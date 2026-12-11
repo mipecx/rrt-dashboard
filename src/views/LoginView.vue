@@ -17,8 +17,8 @@
         v-if="DEMO_MODE"
         class="mb-5 text-xs text-alert bg-alert/10 border border-alert/30 p-3 rounded-default leading-relaxed"
       >
-        Demo mode: there is no backend. Crews and SOS calls are simulated in your browser. The
-        credentials are filled in, just press the button.
+        Demo mode: there is no backend. Crews and SOS calls are simulated in your browser. You are
+        signed in automatically; after signing out, just press the button.
       </div>
 
       <!-- Форма -->
@@ -71,10 +71,11 @@
 
 <script setup>
 import { apiFetch, DEMO_MODE } from '@/services/api'
-import { ref } from 'vue'
-import { useRouter } from 'vue-router' // Импортируем хук роутера
+import { onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 const router = useRouter() // Инициализируем роутер внутри компонента
+const route = useRoute()
 
 const phone = ref('+66088888881')
 const password = ref('password123')
@@ -103,4 +104,10 @@ const handleLogin = async () => {
     }
   }
 }
+
+// Demo: a shared link opens straight on the map. After an explicit sign-out the
+// login screen stays put, otherwise the user could never leave the dashboard.
+onMounted(() => {
+  if (DEMO_MODE && !route.query.signed_out) handleLogin()
+})
 </script>
