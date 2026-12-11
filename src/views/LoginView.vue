@@ -13,6 +13,14 @@
         <span class="text-xs text-data-gray font-medium">Control Panel Access</span>
       </div>
 
+      <div
+        v-if="DEMO_MODE"
+        class="mb-5 text-xs text-alert bg-alert/10 border border-alert/30 p-3 rounded-default leading-relaxed"
+      >
+        Demo mode: there is no backend. Crews and SOS calls are simulated in your browser. The
+        credentials are filled in, just press the button.
+      </div>
+
       <!-- Форма -->
       <form @submit.prevent="handleLogin" class="space-y-5">
         <div
@@ -24,7 +32,7 @@
 
         <div>
           <label class="block text-xs font-bold uppercase tracking-wider text-data-gray mb-2">
-            Телефон диспетчера
+            Dispatcher phone
           </label>
           <input
             type="text"
@@ -37,7 +45,7 @@
 
         <div>
           <label class="block text-xs font-bold uppercase tracking-wider text-data-gray mb-2">
-            Пароль
+            Password
           </label>
           <input
             type="password"
@@ -54,7 +62,7 @@
           :disabled="loading"
           class="w-full bg-secondary-container hover:bg-secondary disabled:opacity-50 text-on-surface font-bold text-sm py-3 rounded-default border border-surface-container-highest transition-colors cursor-pointer mt-2"
         >
-          {{ loading ? 'Выполняется вход...' : 'Войти в систему' }}
+          {{ loading ? 'Signing in...' : 'Sign in' }}
         </button>
       </form>
     </div>
@@ -62,7 +70,7 @@
 </template>
 
 <script setup>
-import { apiFetch } from '@/services/api'
+import { apiFetch, DEMO_MODE } from '@/services/api'
 import { ref } from 'vue'
 import { useRouter } from 'vue-router' // Импортируем хук роутера
 
@@ -78,15 +86,11 @@ const handleLogin = async () => {
     loading.value = true
     error.value = null
     try {
-      const response = await apiFetch('/auth/login', {
+      const data = await apiFetch('/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ phone: phone.value, password: password.value }),
       })
-      if (!response.ok) {
-        throw new Error('Неверный телефон или пароль')
-      }
-      const data = await response.json()
       // Сохраняем токены
       localStorage.setItem('access_token', data.access_token)
       localStorage.setItem('refresh_token', data.refresh_token)

@@ -105,7 +105,7 @@
           <button
             @click.prevent="handleLogout"
             class="text-data-gray hover:text-emergency p-1 transition-colors"
-            title="Выйти"
+            title="Sign out"
           >
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path
@@ -150,7 +150,16 @@
           />
         </div>
         <div class="flex items-center gap-5">
-          <span class="text-xs text-success flex items-center gap-1.5 font-bold tracking-wide">
+          <span
+            v-if="DEMO_MODE"
+            class="whitespace-nowrap text-[10px] font-bold uppercase tracking-wider text-alert border border-alert/40 bg-alert/10 px-2 py-1 rounded-sm"
+            title="No backend: crews and SOS calls are simulated in the browser"
+          >
+            Demo · simulated data
+          </span>
+          <span
+            class="whitespace-nowrap text-xs text-success flex items-center gap-1.5 font-bold tracking-wide"
+          >
             <span class="h-2 w-2 rounded-full bg-success animate-pulse"></span>
             SYSTEMS ONLINE
           </span>
@@ -197,19 +206,19 @@
           <div class="space-y-2 text-sm">
             <div class="flex justify-between items-center">
               <span class="text-data-gray flex items-center gap-2"
-                ><span class="h-2 w-2 rounded-full bg-success"></span> Available RRT</span
+                ><span class="h-2 w-2 rounded-full bg-[#10B981]"></span> Available RRT</span
               >
               <span class="font-bold text-base text-on-surface">{{ stats.available }}</span>
             </div>
             <div class="flex justify-between items-center">
               <span class="text-data-gray flex items-center gap-2"
-                ><span class="h-2 w-2 rounded-full bg-emergency"></span> On Mission</span
+                ><span class="h-2 w-2 rounded-full bg-[#3B82F6]"></span> On Mission</span
               >
               <span class="font-bold text-base text-on-surface">{{ stats.mission }}</span>
             </div>
             <div class="flex justify-between items-center">
               <span class="text-data-gray flex items-center gap-2"
-                ><span class="h-2 w-2 rounded-full bg-alert"></span> Standby</span
+                ><span class="h-2 w-2 rounded-full bg-[#6B7280]"></span> Standby</span
               >
               <span class="font-bold text-base text-on-surface">{{ stats.standby }}</span>
             </div>
@@ -259,7 +268,7 @@
 
       <!-- Лента контента -->
       <div class="flex-1 overflow-y-auto p-4 space-y-3 bg-surface-container-lowest">
-        <div v-if="loading" class="text-xs text-data-gray text-center py-4">Загрузка данных...</div>
+        <div v-if="loading" class="text-xs text-data-gray text-center py-4">Loading...</div>
         <div
           v-else-if="error"
           class="text-xs text-emergency bg-emergency/10 border border-emergency/20 p-3 rounded-default"
@@ -273,7 +282,7 @@
             v-if="filteredRrtUnits.length === 0"
             class="text-xs text-data-gray text-center py-4 italic"
           >
-            Нет зарегистрированных RRT групп
+            No RRT crews registered
           </div>
           <div
             v-else
@@ -373,7 +382,7 @@
             v-if="filteredIncidents.length === 0"
             class="text-xs text-data-gray text-center py-4 italic"
           >
-            Нет активных вызовов SOS
+            No active SOS calls
           </div>
           <div
             v-else
@@ -388,14 +397,10 @@
               <span
                 :class="[
                   'px-2 py-0.5 rounded-sm font-bold text-[10px] uppercase tracking-wide',
-                  incident.status === 'created'
-                    ? 'bg-emergency text-white'
-                    : incident.status === 'in_progress'
-                      ? 'bg-alert text-surface'
-                      : 'bg-success text-white',
+                  incidentStatusConfig(incident.status).badgeClass,
                 ]"
               >
-                {{ incident.status === 'created' ? 'NEW SOS' : incident.status }}
+                {{ incidentStatusConfig(incident.status).label }}
               </span>
               <span class="text-[11px] text-data-gray">{{ formatTime(incident.created_at) }}</span>
             </div>
@@ -449,7 +454,7 @@
               <div v-if="incident.rrt_id || incident.assigned_rrt_id" class="space-y-2">
                 <div class="text-xs text-success flex items-center gap-1.5 font-bold">
                   <span class="h-1.5 w-1.5 rounded-full bg-success"></span>
-                  Экипаж: {{ crewNameById(incident.rrt_id || incident.assigned_rrt_id) }}
+                  Crew: {{ crewNameById(incident.rrt_id || incident.assigned_rrt_id) }}
                 </div>
                 <div class="flex items-center gap-2 pt-1">
                   <button
@@ -474,7 +479,7 @@
                   class="flex-1 bg-surface-container-high border border-surface-container-highest rounded-sm px-2 py-1.5 text-xs text-on-surface focus:outline-none disabled:opacity-50"
                   :disabled="assigningIncidentId === incident.id"
                 >
-                  <option :value="undefined" disabled>Выбрать экипаж...</option>
+                  <option :value="undefined" disabled>Select crew...</option>
                   <option v-for="crew in availableCrews" :key="crew.id" :value="crew.id">
                     {{ crew.name || crew.title || 'Unit' }}
                   </option>
@@ -505,7 +510,7 @@
           <span class="text-[10px] font-bold text-data-gray uppercase tracking-wider block"
             >Avg Response</span
           >
-          <span class="text-sm font-bold text-on-surface mt-0.5 block">0m 0s</span>
+          <span class="text-sm font-bold text-on-surface mt-0.5 block">{{ avgResponse }}</span>
         </div>
         <div class="p-2 bg-surface-container rounded-default border border-surface-container-high">
           <span class="text-[10px] font-bold text-data-gray uppercase tracking-wider block"
@@ -528,7 +533,7 @@
         class="bg-surface-container-low border border-surface-container-high w-full max-w-md rounded-default p-6 shadow-2xl space-y-5"
       >
         <div class="flex justify-between items-center border-b border-surface-container-high pb-3">
-          <h3 class="text-md font-bold text-on-surface">Создать новый экипаж RRT</h3>
+          <h3 class="text-md font-bold text-on-surface">New RRT crew</h3>
           <button
             @click="showCreateRrtModal = false"
             class="text-data-gray hover:text-on-surface transition-colors cursor-pointer text-lg font-bold"
@@ -547,12 +552,12 @@
 
           <div>
             <label class="block text-xs font-bold uppercase tracking-wider text-data-gray mb-1.5">
-              Название экипажа / Имя
+              Crew name
             </label>
             <input
               v-model="newRrtForm.fullname"
               type="text"
-              placeholder="RRT Crew Delta (Bike-03)"
+              placeholder="RRT Crew Foxtrot (Bike-04)"
               required
               class="w-full bg-surface-container border border-surface-container-high rounded-default px-3 py-2.5 text-xs text-on-surface focus:outline-none focus:border-success"
             />
@@ -560,7 +565,7 @@
 
           <div>
             <label class="block text-xs font-bold uppercase tracking-wider text-data-gray mb-1.5">
-              Телефон экипажа
+              Crew phone
             </label>
             <input
               v-model="newRrtForm.phone"
@@ -573,7 +578,7 @@
 
           <div>
             <label class="block text-xs font-bold uppercase tracking-wider text-data-gray mb-1.5">
-              Пароль для входа в приложение
+              Mobile app password
             </label>
             <input
               v-model="newRrtForm.password"
@@ -586,7 +591,7 @@
 
           <div>
             <label class="block text-xs font-bold uppercase tracking-wider text-data-gray mb-1.5">
-              Сектор дежурства
+              Duty sector
             </label>
             <select
               v-model="newRrtForm.sector_id"
@@ -607,14 +612,14 @@
               @click="showCreateRrtModal = false"
               class="px-4 py-2 rounded-default text-xs font-bold text-data-gray hover:text-on-surface transition-colors cursor-pointer"
             >
-              Отмена
+              Cancel
             </button>
             <button
               type="submit"
               :disabled="creatingRrt"
               class="px-4 py-2 rounded-default text-xs font-bold bg-success text-white hover:bg-success/90 transition-colors cursor-pointer disabled:opacity-50"
             >
-              {{ creatingRrt ? 'Создание...' : 'Создать экипаж' }}
+              {{ creatingRrt ? 'Creating...' : 'Create crew' }}
             </button>
           </div>
         </form>
@@ -628,7 +633,8 @@ import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import AppMap from '../components/AppMap.vue'
 
-import { apiFetch } from '@/services/api'
+import { apiFetch, DEMO_MODE } from '@/services/api'
+import { createSocket } from '@/services/websocket'
 
 const router = useRouter()
 
@@ -658,18 +664,13 @@ const handleCreateRrt = async () => {
   creatingRrt.value = true
   createRrtError.value = null
   try {
-    const response = await apiFetch('/rrt', {
+    await apiFetch('/rrt', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(newRrtForm.value),
     })
-
-    if (!response.ok) {
-      const errBody = await response.json().catch(() => null)
-      throw new Error(errBody?.error || 'Не удалось создать экипаж')
-    }
 
     showCreateRrtModal.value = false
     newRrtForm.value = {
@@ -748,6 +749,35 @@ const getDispatcherInfo = () => {
 
 const dispatcherName = computed(() => getDispatcherInfo().fullname)
 
+const INCIDENT_STATUS_CONFIG = {
+  created: { label: 'NEW SOS', badgeClass: 'bg-emergency text-white' },
+  in_progress: { label: 'CREW EN ROUTE', badgeClass: 'bg-alert text-surface' },
+  en_route: { label: 'CREW EN ROUTE', badgeClass: 'bg-alert text-surface' },
+  arrived: { label: 'CREW ON SCENE', badgeClass: 'bg-success text-white' },
+}
+
+const incidentStatusConfig = (status) =>
+  INCIDENT_STATUS_CONFIG[status] ?? { label: status, badgeClass: 'bg-success text-white' }
+
+// Время реакции: от создания SOS до прибытия экипажа. Считаем по инцидентам,
+// которые панель увидела в статусе arrived.
+const responseTimes = ref({})
+
+const recordResponseTimes = () => {
+  for (const i of incidents.value) {
+    if (i.status === 'arrived' && !(i.id in responseTimes.value) && i.created_at) {
+      responseTimes.value[i.id] = Date.now() - new Date(i.created_at).getTime()
+    }
+  }
+}
+
+const avgResponse = computed(() => {
+  const times = Object.values(responseTimes.value)
+  if (!times.length) return '—'
+  const sec = Math.round(times.reduce((a, b) => a + b, 0) / times.length / 1000)
+  return `${Math.floor(sec / 60)}m ${sec % 60}s`
+})
+
 // Загрузка инцидентов
 const fetchIncidents = async () => {
   try {
@@ -755,9 +785,10 @@ const fetchIncidents = async () => {
     incidents.value = (Array.isArray(data) ? data : []).filter(
       (i) => i.status !== 'resolved' && i.status !== 'incident_resolved',
     )
+    recordResponseTimes()
     error.value = null
   } catch (err) {
-    error.value = 'Ошибка связи с бэкендом.'
+    error.value = 'Cannot reach the backend.'
     console.error(err)
   }
 }
@@ -812,7 +843,9 @@ const availableCrews = computed(() => rrtUnits.value.filter((u) => u.status === 
 // Статистика — фильтруем по реальным (lowercase) значениям статусов
 const stats = computed(() => {
   const available = rrtUnits.value.filter((u) => u.status === 'ready').length
-  const mission = rrtUnits.value.filter((u) => u.status === 'en_route').length
+  const mission = rrtUnits.value.filter((u) =>
+    ['en_route', 'arrived', 'busy'].includes(u.status),
+  ).length
   const standby = rrtUnits.value.filter((u) => u.status === 'offline').length
 
   return { available, mission, standby }
@@ -846,7 +879,7 @@ const assignCrew = async (incidentId) => {
   assignError.value = { ...assignError.value, [incidentId]: null }
 
   try {
-    const response = await apiFetch(`/incidents/${incidentId}/assign`, {
+    await apiFetch(`/incidents/${incidentId}/assign`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -854,15 +887,11 @@ const assignCrew = async (incidentId) => {
       body: JSON.stringify({ rrt_id: crewId }),
     })
 
-    if (!response.ok) {
-      const body = await response.json().catch(() => null)
-      throw new Error(body?.error || 'Не удалось назначить экипаж')
-    }
-
     // Оптимистично обновляем локальное состояние, не дожидаясь следующего фетча:
     const incidentIndex = incidents.value.findIndex((i) => i.id === incidentId)
     if (incidentIndex !== -1) {
-      incidents.value[incidentIndex].assigned_rrt_id = crewId
+      incidents.value[incidentIndex].rrt_id = crewId
+      incidents.value[incidentIndex].status = 'in_progress'
     }
     const crewIndex = rrtUnits.value.findIndex((u) => u.id === crewId)
     if (crewIndex !== -1) {
@@ -881,13 +910,12 @@ const assignCrew = async (incidentId) => {
 const markArrived = async (incidentId) => {
   actionLoading.value[incidentId] = 'arrive'
   try {
-    const response = await apiFetch(`/incidents/${incidentId}/arrive`, {
+    await apiFetch(`/incidents/${incidentId}/arrive`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
       },
     })
-    if (!response.ok) throw new Error('Ошибка обновления статуса')
     await loadAllData()
   } catch (err) {
     console.error('Arrive error:', err)
@@ -899,13 +927,12 @@ const markArrived = async (incidentId) => {
 const resolveIncident = async (incidentId) => {
   actionLoading.value[incidentId] = 'resolve'
   try {
-    const response = await apiFetch(`/incidents/${incidentId}/resolve`, {
+    await apiFetch(`/incidents/${incidentId}/resolve`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
       },
     })
-    if (!response.ok) throw new Error('Ошибка закрытия инцидента')
     await loadAllData()
   } catch (err) {
     console.error('Resolve error:', err)
@@ -917,10 +944,10 @@ const resolveIncident = async (incidentId) => {
 let socket = null
 
 const connectWebSocket = () => {
-  socket = new WebSocket('ws://localhost:8080/api/v1/ws')
+  socket = createSocket()
 
   socket.onopen = () => {
-    console.log('⚡ WebSocket подключен к Go бэкенду!')
+    console.log(DEMO_MODE ? 'Demo mode: simulated backend' : 'WebSocket connected')
   }
 
   socket.onmessage = (event) => {
@@ -932,11 +959,18 @@ const connectWebSocket = () => {
         const index = rrtUnits.value.findIndex((u) => u.id === updatedUnit.id)
 
         if (index !== -1) {
-          // Мягко обновляем поля без полной замены объекта (чтобы Vue и Leaflet не пересоздавали слои)
-          rrtUnits.value[index].lat = updatedUnit.lat
-          rrtUnits.value[index].lng = updatedUnit.lng
-          rrtUnits.value[index].status = updatedUnit.status
-          rrtUnits.value[index].coords = { lat: updatedUnit.lat, lng: updatedUnit.lng }
+          // Мягко обновляем только пришедшие поля: бэкенд шлёт отдельно координаты
+          // и отдельно статус, и одно не должно затирать другое.
+          const unit = rrtUnits.value[index]
+          if (updatedUnit.status) unit.status = updatedUnit.status
+          if (updatedUnit.lat != null && updatedUnit.lng != null) {
+            unit.lat = updatedUnit.lat
+            unit.lng = updatedUnit.lng
+            unit.coords = { lat: updatedUnit.lat, lng: updatedUnit.lng }
+          }
+        } else if (updatedUnit.lat == null) {
+          // Новый экипаж без координат: подтягиваем полный список
+          fetchRrtUnits()
         } else {
           rrtUnits.value.push({
             ...updatedUnit,

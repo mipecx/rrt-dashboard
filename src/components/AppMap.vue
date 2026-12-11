@@ -25,8 +25,10 @@ const rrtMarkers = {}
 // 1. Кастомный SVG-щит для SOS инцидентов (Красный / Желтый / Зеленый)
 const createIncidentIcon = (status) => {
   let iconColor = '#E63946' // Красный по умолчанию (created / critical)
-  if (status === 'in_progress') {
-    iconColor = '#FFB703' // Желтый (в процессе)
+  if (status === 'in_progress' || status === 'en_route') {
+    iconColor = '#FFB703' // Желтый (экипаж в пути)
+  } else if (status === 'arrived') {
+    iconColor = '#3B82F6' // Синий (экипаж на месте)
   } else if (status === 'resolved') {
     iconColor = '#10B981' // Зеленый (решен)
   }
@@ -57,6 +59,9 @@ const createRrtIcon = (status) => {
   if (s === 'en_route') {
     iconColor = '#3B82F6' // Синий (на задании)
     shadowColor = 'rgba(59,130,246,0.6)'
+  } else if (s === 'arrived' || s === 'busy') {
+    iconColor = '#FFB703' // Жёлтый (на месте вызова)
+    shadowColor = 'rgba(255,183,3,0.5)'
   } else if (s === 'offline') {
     iconColor = '#6B7280' // Серый (неактивен)
     shadowColor = 'rgba(107,114,128,0.3)'
@@ -104,7 +109,7 @@ const updateRrtUnits = (units) => {
         rrtMarkers[unit.id].getPopup().setContent(`
           <div style="color: #dfe2eb; background: #1c2026; padding: 6px; font-family: Inter, sans-serif; border-radius: 4px;">
             <b style="color: #60a5fa;">${unit.name || 'RRT Unit'}</b><br>
-            <span style="font-size: 11px; color: #8d99ae;">Статус: ${unit.status}</span>
+            <span style="font-size: 11px; color: #8d99ae;">Status: ${unit.status}</span>
           </div>
         `)
       } else {
@@ -112,7 +117,7 @@ const updateRrtUnits = (units) => {
           .bindPopup(`
             <div style="color: #dfe2eb; background: #1c2026; padding: 6px; font-family: Inter, sans-serif; border-radius: 4px;">
               <b style="color: #60a5fa;">${unit.name || 'RRT Unit'}</b><br>
-              <span style="font-size: 11px; color: #8d99ae;">Статус: ${unit.status}</span>
+              <span style="font-size: 11px; color: #8d99ae;">Status: ${unit.status}</span>
             </div>
           `)
         rrtMarkers[unit.id] = marker
@@ -124,15 +129,21 @@ const updateRrtUnits = (units) => {
 onMounted(() => {
   map = L.map('map', {
     zoomControl: false,
-    attributionControl: false,
   }).setView([12.9236, 100.8824], 13)
 
   L.control.zoom({ position: 'bottomright' }).addTo(map)
+  map.attributionControl.setPrefix(false)
 
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-    subdomains: 'abcd',
-    maxZoom: 20,
-  }).addTo(map)
+  // Esri dark gray canvas: free to use with attribution, no API key needed.
+  const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas'
+  const esriOptions = {
+    maxZoom: 16,
+    attribution: 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, OSM',
+  }
+  L.tileLayer(`${esri}/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}`, esriOptions).addTo(map)
+  L.tileLayer(`${esri}/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}`, esriOptions).addTo(
+    map,
+  )
 
   updateIncidents(props.incidents)
   updateRrtUnits(props.rrtUnits)
@@ -156,34 +167,34 @@ const updateIncidents = (incidents) => {
   incidents
     .filter((i) => i.status !== 'resolved' && i.status !== 'incident_resolved')
     .forEach((incident) => {
-    const lat = incident.coords?.lat || incident.lat
-    const lng = incident.coords?.lng || incident.lng
+      const lat = incident.coords?.lat || incident.lat
+      const lng = incident.coords?.lng || incident.lng
 
-    if (lat && lng) {
-      if (incidentMarkers[incident.id]) {
-        incidentMarkers[incident.id].setLatLng([lat, lng])
-        incidentMarkers[incident.id].setIcon(createIncidentIcon(incident.status))
-        incidentMarkers[incident.id].getPopup().setContent(`
+      if (lat && lng) {
+        if (incidentMarkers[incident.id]) {
+          incidentMarkers[incident.id].setLatLng([lat, lng])
+          incidentMarkers[incident.id].setIcon(createIncidentIcon(incident.status))
+          incidentMarkers[incident.id].getPopup().setContent(`
           <div style="color: #dfe2eb; background: #1c2026; padding: 6px; font-family: Inter, sans-serif; border-radius: 4px;">
-            <b style="color: #ffb3b1;">${incident.tourist_name || 'Информации нет'}</b><br>
-            <span style="font-size: 11px; color: #8d99ae;">Тип: ${incident.incident_type || 'SOS'}</span><br>
-            <span style="font-size: 11px; color: #60a5fa;">Статус: ${incident.status}</span>
+            <b style="color: #ffb3b1;">${incident.tourist_name || 'Unknown'}</b><br>
+            <span style="font-size: 11px; color: #8d99ae;">Type: ${incident.incident_type || 'SOS'}</span><br>
+            <span style="font-size: 11px; color: #60a5fa;">Status: ${incident.status}</span>
           </div>
         `)
-      } else {
-        const marker = L.marker([lat, lng], { icon: createIncidentIcon(incident.status) })
-          .addTo(map)
-          .bindPopup(`
+        } else {
+          const marker = L.marker([lat, lng], { icon: createIncidentIcon(incident.status) }).addTo(
+            map,
+          ).bindPopup(`
             <div style="color: #dfe2eb; background: #1c2026; padding: 6px; font-family: Inter, sans-serif; border-radius: 4px;">
-              <b style="color: #ffb3b1;">${incident.tourist_name || 'Информации нет'}</b><br>
-              <span style="font-size: 11px; color: #8d99ae;">Тип: ${incident.incident_type || 'SOS'}</span><br>
-              <span style="font-size: 11px; color: #60a5fa;">Статус: ${incident.status}</span>
+              <b style="color: #ffb3b1;">${incident.tourist_name || 'Unknown'}</b><br>
+              <span style="font-size: 11px; color: #8d99ae;">Type: ${incident.incident_type || 'SOS'}</span><br>
+              <span style="font-size: 11px; color: #60a5fa;">Status: ${incident.status}</span>
             </div>
           `)
-        incidentMarkers[incident.id] = marker
+          incidentMarkers[incident.id] = marker
+        }
       }
-    }
-  })
+    })
 }
 
 watch(
@@ -203,6 +214,14 @@ onUnmounted(() => {
 </script>
 
 <style>
+.leaflet-control-attribution {
+  background: rgba(16, 20, 26, 0.7) !important;
+  color: #8d99ae !important;
+  font-size: 10px;
+}
+.leaflet-control-attribution a {
+  color: #8d99ae !important;
+}
 .custom-map-marker {
   background: transparent !important;
   border: none !important;
